@@ -63,8 +63,9 @@ TARGET_NOTIONAL = 60000.0    # per pasangan, dibangun per irisan
 SLICE_NOTIONAL = 20000.0     # < cap 25% equity per order
 PROBE_NOTIONAL = 5000.0
 MAX_POSITIONS = 3
-MOM_2H_MIN_BPS = 12.0
-MOM_30M_MIN_BPS = 3.0
+MOM_2H_MIN_BPS = 10.0
+MOM_30M_MIN_BPS = 2.0
+MOM_STRONG_BPS = 20.0        # momentum 2 jam sekuat ini jalan sendiri
 TAKE_PROFIT_BPS = 45.0
 TRAIL_ARM_BPS = 28.0
 TRAIL_GIVEBACK_BPS = 16.0
@@ -374,9 +375,10 @@ def tick(state):
             mom2h, mom30m = info["mom2h"], info["mom30m"]
             if abs(mom2h) < MOM_2H_MIN_BPS:
                 continue
-            if mom2h > 0 and mom30m < MOM_30M_MIN_BPS:
+            strong = abs(mom2h) >= MOM_STRONG_BPS and abs(mom30m) <= 5.0
+            if not strong and mom2h > 0 and mom30m < MOM_30M_MIN_BPS:
                 continue
-            if mom2h < 0 and mom30m > -MOM_30M_MIN_BPS:
+            if not strong and mom2h < 0 and mom30m > -MOM_30M_MIN_BPS:
                 continue
             side = "buy" if mom2h > 0 else "sell"
             if held is not None and (held["qty"] > 0) != (side == "buy"):
