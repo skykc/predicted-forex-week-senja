@@ -179,18 +179,14 @@ def fmt_num(value):
 
 
 def place_order(state, symbol, side, qty, why, mid):
-    """Satu order limit tertag dengan cap slippage dari mid.
+    """Satu order market tertag.
 
+    Limit di mid Yahoo tidak fill pada probe pertama (harga venue
+    berbeda dari feed referensi), jadi order market dipakai dan
+    markup/fee-nya diverifikasi pada probe sebelum skala penuh.
     Volume cap: shrink sekali ke 85% max_qty dari error 422 dan
     simpan cap-nya di state untuk pre-sizing berikutnya.
     """
-    _ticker, price_inc, _usd = UNIVERSE[symbol]
-    slip = LIMIT_SLIP_BPS / 10000.0
-    if why.startswith("exit") or why in ("flatten_deadline",
-                                         "flatten_holiday"):
-        slip *= 1 + state.get("exit_attempts", {}).get(symbol, 0)
-    raw = mid * (1 + slip) if side == "buy" else mid * (1 - slip)
-    limit = round_price(raw, price_inc, side)
     qty = floor_qty(qty)
     if qty < MIN_QTY:
         log("order_skipped_dust", symbol=symbol, why=why, qty=qty)
@@ -200,8 +196,8 @@ def place_order(state, symbol, side, qty, why, mid):
         qty = floor_qty(cap * 0.85)
     state["counter"] += 1
     body = {"symbol": symbol, "asset_class": "fx", "side": side,
-            "type": "limit", "time_in_force": "gtc",
-            "qty": fmt_num(qty), "limit_price": fmt_num(limit),
+            "type": "market", "time_in_force": "gtc",
+            "qty": fmt_num(qty),
             "client_order_id": f"mf1.{COMMIT8}.{state['counter']}"}
     status, payload = api("POST", "/v1/orders", body)
     details = payload.get("details") if isinstance(payload, dict) else None
@@ -219,7 +215,7 @@ def place_order(state, symbol, side, qty, why, mid):
     ok = status < 400
     log("order", symbol=symbol, side=side, why=why,
         tag=body["client_order_id"], http=status, qty=body["qty"],
-        limit=body["limit_price"], mid=mid,
+        mid=mid,
         code=(payload.get("code") if isinstance(payload, dict) else None))
     return ok
 
